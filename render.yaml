@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: trading-alerts
+    runtime: node
+    buildCommand: npm run build
+    startCommand: node server.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+      - key: WHATSAPP_PROVIDER
+        sync: false
+      - key: CALLMEBOT_PHONE
+        sync: false
+      - key: CALLMEBOT_API_KEY
+        sync: false
+      - key: PRICE_CHECK_INTERVAL
+        value: 30

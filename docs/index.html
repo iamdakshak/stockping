@@ -1,0 +1,2118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StockPing — Walkthrough &amp; Live UI Demo</title>
+    <meta
+      name="description"
+      content="Interactive walkthrough of StockPing: a self-hosted NSE/BSE stock price alert system that sends WhatsApp notifications when your price targets are hit."
+    />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%8A%3C/text%3E%3C/svg%3E" />
+    <style>
+      /* ══════════════════════════════════════════════════
+         Palette — mirrors client/src/App.css :root
+         ══════════════════════════════════════════════════ */
+      :root {
+        --bg: #0f1117;
+        --surface: #1a1d27;
+        --surface2: #232733;
+        --border: #2e3348;
+        --text: #e4e6f0;
+        --text-muted: #8b8fa3;
+        --primary: #6c5ce7;
+        --primary-hover: #7c6ef7;
+        --green: #00b894;
+        --red: #e74c3c;
+        --orange: #f39c12;
+        --radius: 10px;
+        --mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
+      }
+
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+
+      html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a { color: var(--primary-hover); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+
+      code:not(pre code) {
+        font-family: var(--mono);
+        font-size: 0.85em;
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        padding: 1px 6px;
+        border-radius: 5px;
+        color: #c9c4ff;
+        white-space: nowrap;
+      }
+
+      pre {
+        background: #0b0d13;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 14px 16px;
+        overflow-x: auto;
+        font-family: var(--mono);
+        font-size: 0.82rem;
+        line-height: 1.6;
+        margin: 14px 0;
+        color: #d7dbe8;
+      }
+      pre .c { color: #6b7189; }
+      pre .k { color: #c792ea; }
+      pre .s { color: #7fd1a8; }
+      pre .n { color: #f9a06a; }
+
+      /* ══════════════ Layout ══════════════ */
+      .layout {
+        display: grid;
+        grid-template-columns: 232px minmax(0, 1fr);
+        max-width: 1320px;
+        margin: 0 auto;
+      }
+
+      /* ── Sidebar ── */
+      .sidebar {
+        position: sticky;
+        top: 0;
+        align-self: start;
+        height: 100vh;
+        overflow-y: auto;
+        padding: 28px 16px 40px 20px;
+        border-right: 1px solid var(--border);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-weight: 800;
+        font-size: 1.05rem;
+        letter-spacing: -0.01em;
+        margin-bottom: 4px;
+      }
+      .brand-mark { font-size: 1.3rem; }
+      .brand-sub {
+        font-size: 0.72rem;
+        color: var(--text-muted);
+        margin-bottom: 22px;
+        letter-spacing: 0.02em;
+      }
+      .nav-label {
+        font-size: 0.65rem;
+        text-transform: uppercase;
+        letter-spacing: 0.09em;
+        color: var(--text-muted);
+        margin: 18px 0 7px 10px;
+        font-weight: 700;
+      }
+      .sidebar nav a {
+        display: block;
+        padding: 6px 10px;
+        border-radius: 7px;
+        font-size: 0.855rem;
+        color: var(--text-muted);
+        border-left: 2px solid transparent;
+        transition: all 0.15s;
+      }
+      .sidebar nav a:hover {
+        color: var(--text);
+        background: var(--surface);
+        text-decoration: none;
+      }
+      .sidebar nav a.active {
+        color: #fff;
+        background: rgba(108, 92, 231, 0.14);
+        border-left-color: var(--primary);
+        font-weight: 600;
+      }
+
+      /* ── Main ── */
+      main { padding: 40px 44px 120px; min-width: 0; }
+
+      section { scroll-margin-top: 20px; padding-bottom: 26px; }
+      section + section { padding-top: 34px; border-top: 1px solid var(--border); }
+
+      h1 {
+        font-size: 2.35rem;
+        font-weight: 800;
+        letter-spacing: -0.028em;
+        line-height: 1.15;
+      }
+      h2 {
+        font-size: 1.5rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        margin-bottom: 6px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      h2 .num {
+        font-family: var(--mono);
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: var(--primary-hover);
+        background: rgba(108, 92, 231, 0.15);
+        border: 1px solid rgba(108, 92, 231, 0.35);
+        border-radius: 6px;
+        padding: 2px 7px;
+        flex-shrink: 0;
+      }
+      h3 {
+        font-size: 1.03rem;
+        font-weight: 700;
+        margin: 24px 0 8px;
+      }
+      h4 {
+        font-size: 0.9rem;
+        font-weight: 700;
+        margin: 18px 0 6px;
+        color: var(--text);
+      }
+      p { color: #c3c7d6; margin-bottom: 10px; max-width: 76ch; }
+      .lede { font-size: 1.06rem; color: var(--text-muted); max-width: 68ch; }
+      section > p:first-of-type { margin-top: 4px; }
+
+      ul, ol { margin: 8px 0 12px 22px; color: #c3c7d6; }
+      li { margin-bottom: 5px; }
+      li::marker { color: var(--text-muted); }
+
+      /* ── Hero ── */
+      .hero { padding: 8px 0 30px; border-bottom: 1px solid var(--border); }
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.11em;
+        text-transform: uppercase;
+        color: var(--primary-hover);
+        background: rgba(108, 92, 231, 0.12);
+        border: 1px solid rgba(108, 92, 231, 0.3);
+        padding: 4px 11px;
+        border-radius: 20px;
+        margin-bottom: 16px;
+      }
+      .hero-stats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 22px;
+      }
+      .stat {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 12px 16px;
+        min-width: 128px;
+      }
+      .stat b {
+        display: block;
+        font-size: 1.18rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      .stat span {
+        font-size: 0.7rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+
+      /* ── Callout ── */
+      .callout {
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--primary);
+        background: var(--surface);
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin: 16px 0;
+        font-size: 0.88rem;
+        color: #c3c7d6;
+      }
+      .callout.warn { border-left-color: var(--orange); }
+      .callout.good { border-left-color: var(--green); }
+      .callout b { color: var(--text); }
+
+      /* ── Tables ── */
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 14px 0;
+        font-size: 0.85rem;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      th {
+        text-align: left;
+        background: var(--surface2);
+        padding: 9px 13px;
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--text-muted);
+        border-bottom: 1px solid var(--border);
+      }
+      td {
+        padding: 9px 13px;
+        border-bottom: 1px solid var(--border);
+        color: #c3c7d6;
+        vertical-align: top;
+      }
+      tr:last-child td { border-bottom: none; }
+      td code { white-space: nowrap; }
+      .method {
+        font-family: var(--mono);
+        font-size: 0.68rem;
+        font-weight: 700;
+        padding: 2px 7px;
+        border-radius: 5px;
+      }
+      .method.get { background: rgba(0, 184, 148, 0.16); color: var(--green); }
+      .method.post { background: rgba(108, 92, 231, 0.18); color: var(--primary-hover); }
+      .method.put { background: rgba(243, 156, 18, 0.16); color: var(--orange); }
+      .method.del { background: rgba(231, 76, 60, 0.16); color: var(--red); }
+
+      /* ── Flow diagram ── */
+      .flow {
+        display: flex;
+        align-items: stretch;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: 20px 0;
+      }
+      .flow-node {
+        flex: 1 1 130px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        padding: 13px 12px;
+        text-align: center;
+      }
+      .flow-node .ico { font-size: 1.35rem; display: block; margin-bottom: 5px; }
+      .flow-node b { font-size: 0.83rem; display: block; }
+      .flow-node span { font-size: 0.7rem; color: var(--text-muted); font-family: var(--mono); }
+      .flow-arrow {
+        display: flex;
+        align-items: center;
+        color: var(--primary);
+        font-size: 1.1rem;
+        flex-shrink: 0;
+      }
+
+      /* ── Feature grid ── */
+      .grid2 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 12px;
+        margin: 16px 0;
+      }
+      .fcard {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 15px 16px;
+      }
+      .fcard h4 { margin: 0 0 4px; font-size: 0.9rem; }
+      .fcard p { font-size: 0.82rem; margin: 0; color: var(--text-muted); }
+
+      /* ── File tree ── */
+      .tree {
+        font-family: var(--mono);
+        font-size: 0.8rem;
+        background: #0b0d13;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 16px;
+        line-height: 1.85;
+        overflow-x: auto;
+      }
+      .tree .dir { color: #8fb4ff; font-weight: 600; }
+      .tree .cm { color: #6b7189; }
+
+      /* ══════════════════════════════════════════════════
+         DEMO — faithful copy of the real app's UI
+         ══════════════════════════════════════════════════ */
+      .demo-shell {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 300px;
+        gap: 18px;
+        margin-top: 18px;
+        align-items: start;
+      }
+      .browser {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+      }
+      .browser-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 12px;
+        background: var(--surface2);
+        border-bottom: 1px solid var(--border);
+      }
+      .dots { display: flex; gap: 5px; }
+      .dots i {
+        width: 10px; height: 10px; border-radius: 50%;
+        display: block; background: #454b63;
+      }
+      .dots i:nth-child(1) { background: #e0524a; }
+      .dots i:nth-child(2) { background: #e0a83f; }
+      .dots i:nth-child(3) { background: #3fbf62; }
+      .urlbar {
+        flex: 1;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 3px 10px;
+        font-family: var(--mono);
+        font-size: 0.72rem;
+        color: var(--text-muted);
+      }
+      .viewport { padding: 4px 0 10px; max-height: 720px; overflow-y: auto; }
+
+      /* app styles, lifted from client/src/App.css */
+      .app .container { max-width: 100%; margin: 0 auto; padding: 20px 18px; }
+      .app header { text-align: center; margin-bottom: 24px; }
+      .app header h1 { font-size: 1.45rem; font-weight: 700; margin-bottom: 4px; letter-spacing: -0.01em; }
+      .app .subtitle { color: var(--text-muted); font-size: 0.85rem; }
+      .app .header-actions {
+        display: flex; justify-content: center; align-items: center;
+        gap: 12px; margin-top: 12px; flex-wrap: wrap;
+      }
+      .app .status-badge { font-size: 0.72rem; padding: 3px 10px; border-radius: 20px; font-weight: 600; }
+      .app .status-badge.connected { background: rgba(0, 184, 148, 0.15); color: var(--green); }
+      .app .status-badge.disconnected { background: rgba(231, 76, 60, 0.15); color: var(--red); }
+      .app .test-msg { font-size: 0.78rem; color: var(--green); }
+      .app .card {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: var(--radius); padding: 18px; margin-bottom: 16px;
+      }
+      .app .card h2 { font-size: 1.05rem; margin-bottom: 14px; display: block; }
+      .app .section-header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+      .app .section-header h2 { margin-bottom: 0; }
+      .app .badge {
+        background: var(--primary); color: #fff; font-size: 0.72rem;
+        padding: 1px 8px; border-radius: 12px; font-weight: 600;
+      }
+      .app .form-row { display: flex; gap: 14px; margin-bottom: 14px; }
+      .app .form-group { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+      .app .form-group.flex-2 { flex: 2; }
+      .app .form-group label {
+        font-size: 0.76rem; color: var(--text-muted);
+        margin-bottom: 5px; font-weight: 500;
+      }
+      .app input, .app select {
+        background: var(--surface2); border: 1px solid var(--border);
+        color: var(--text); padding: 9px 11px; border-radius: 8px;
+        font-size: 0.87rem; outline: none; transition: border-color 0.2s;
+        font-family: inherit; width: 100%;
+      }
+      .app input:focus, .app select:focus { border-color: var(--primary); }
+      .app input::placeholder { color: var(--text-muted); opacity: 0.6; }
+      .app .price-display { font-weight: 700; }
+      .app .price-display.active { color: var(--green); }
+      .app .form-error { color: var(--red); font-size: 0.83rem; margin-bottom: 10px; }
+      .app .search-group { position: relative; }
+      .app .search-results {
+        position: absolute; top: 100%; left: 0; right: 0;
+        background: var(--surface2); border: 1px solid var(--border);
+        border-radius: 8px; max-height: 230px; overflow-y: auto; z-index: 100;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); margin-top: 2px;
+      }
+      .app .search-item {
+        padding: 9px 11px; cursor: pointer;
+        border-bottom: 1px solid var(--border); transition: background 0.15s;
+      }
+      .app .search-item:last-child { border-bottom: none; }
+      .app .search-item:hover { background: var(--border); }
+      .app .search-item.muted { color: var(--text-muted); cursor: default; }
+      .app .search-item .symbol { font-weight: 600; }
+      .app .search-item .name { font-size: 0.78rem; color: var(--text-muted); }
+      .app .search-item .exchange-tag {
+        font-size: 0.68rem; padding: 1px 6px; border-radius: 4px;
+        background: rgba(108, 92, 231, 0.2); color: var(--primary-hover); margin-left: 8px;
+      }
+      .app .btn {
+        padding: 10px 18px; border-radius: 8px; border: none;
+        font-size: 0.87rem; font-weight: 600; cursor: pointer;
+        transition: all 0.2s; font-family: inherit;
+      }
+      .app .btn-primary { background: var(--primary); color: #fff; width: 100%; }
+      .app .btn-primary:hover { background: var(--primary-hover); }
+      .app .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+      .app .btn-sm { padding: 5px 13px; font-size: 0.78rem; }
+      .app .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text-muted); }
+      .app .btn-outline:hover { border-color: var(--primary); color: var(--text); }
+      .app .btn-icon {
+        background: transparent; border: none; color: var(--text-muted);
+        cursor: pointer; padding: 3px 7px; font-size: 0.95rem;
+        border-radius: 6px; transition: all 0.2s;
+      }
+      .app .btn-icon:hover { background: var(--surface2); color: var(--text); }
+      .app .empty-state {
+        text-align: center; color: var(--text-muted);
+        padding: 22px; font-size: 0.86rem; margin: 0;
+      }
+      .app .alert-item {
+        display: flex; align-items: center; gap: 13px; padding: 12px 14px;
+        background: var(--surface2); border-radius: 8px; margin-bottom: 8px;
+        border: 1px solid var(--border); transition: border-color 0.2s;
+        animation: popIn 0.28s ease;
+      }
+      .app .alert-item:hover { border-color: rgba(108, 92, 231, 0.4); }
+      .app .alert-item.triggered { border-color: var(--green); background: rgba(0, 184, 148, 0.05); }
+      .app .alert-item.expired { opacity: 0.5; }
+      .app .alert-icon { font-size: 1.4rem; flex-shrink: 0; }
+      .app .alert-info { flex: 1; min-width: 0; }
+      .app .alert-stock { font-weight: 700; font-size: 0.94rem; }
+      .app .alert-stock .exchange {
+        font-size: 0.68rem; color: var(--text-muted);
+        font-weight: 400; margin-left: 4px;
+      }
+      .app .alert-condition { font-size: 0.78rem; color: var(--text-muted); }
+      .app .alert-condition .price-target { color: var(--orange); font-weight: 600; }
+      .app .alert-message {
+        font-size: 0.78rem; color: var(--text-muted); font-style: italic;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .app .alert-expiry { font-size: 0.7rem; color: var(--text-muted); }
+      .app .alert-triggered-info { font-size: 0.78rem; color: var(--green); }
+      .app .alert-price-col { text-align: right; flex-shrink: 0; }
+      .app .alert-current-price { font-weight: 700; font-size: 1rem; transition: color 0.3s; }
+      .app .alert-current-price.up { color: var(--green); }
+      .app .alert-current-price.down { color: var(--red); }
+      .app .alert-actions { display: flex; gap: 3px; flex-shrink: 0; }
+      .app .toast-container {
+        position: absolute; bottom: 16px; right: 16px; z-index: 1000;
+        display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+      }
+      .app .toast {
+        padding: 10px 16px; border-radius: 8px; font-size: 0.82rem;
+        color: #fff; animation: slideIn 0.3s ease; max-width: 300px;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+      }
+      .app .toast.success { background: var(--green); }
+      .app .toast.error { background: var(--red); }
+      .app .toast.info { background: var(--primary); }
+      @keyframes slideIn {
+        from { transform: translateX(110%); opacity: 0; }
+        to { transform: translateX(0); opacity: 1; }
+      }
+      @keyframes popIn {
+        from { transform: translateY(-6px); opacity: 0; }
+        to { transform: translateY(0); opacity: 1; }
+      }
+      .browser { position: relative; }
+
+      /* highlight ring used by the guided tour */
+      .spot {
+        position: relative;
+        outline: 2px solid var(--primary);
+        outline-offset: 3px;
+        border-radius: var(--radius);
+        animation: pulse 1.6s ease-in-out infinite;
+      }
+      @keyframes pulse {
+        0%, 100% { outline-color: rgba(108, 92, 231, 0.9); }
+        50% { outline-color: rgba(108, 92, 231, 0.25); }
+      }
+
+      /* ── Demo side rail: phone + controls ── */
+      .rail { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 20px; }
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 14px;
+      }
+      .panel h4 {
+        margin: 0 0 4px; font-size: 0.72rem; text-transform: uppercase;
+        letter-spacing: 0.08em; color: var(--text-muted);
+      }
+      .panel p { font-size: 0.78rem; color: var(--text-muted); margin: 0 0 10px; }
+      .ctrl-btn {
+        display: block; width: 100%; text-align: left;
+        background: var(--surface2); border: 1px solid var(--border);
+        color: var(--text); border-radius: 8px; padding: 8px 11px;
+        font-size: 0.82rem; font-weight: 600; cursor: pointer;
+        margin-bottom: 6px; font-family: inherit; transition: all 0.15s;
+      }
+      .ctrl-btn:hover { border-color: var(--primary); background: rgba(108, 92, 231, 0.12); }
+      .ctrl-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+      .ctrl-btn small { display: block; font-weight: 400; color: var(--text-muted); font-size: 0.72rem; }
+
+      /* Phone / WhatsApp mock */
+      .phone {
+        background: #0b141a;
+        border: 8px solid #21242e;
+        border-radius: 26px;
+        overflow: hidden;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+      }
+      .wa-bar {
+        background: #1f2c33;
+        padding: 9px 12px;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        border-bottom: 1px solid #0b141a;
+      }
+      .wa-avatar {
+        width: 28px; height: 28px; border-radius: 50%;
+        background: #25d366; display: grid; place-items: center;
+        font-size: 0.85rem; flex-shrink: 0;
+      }
+      .wa-name { font-size: 0.8rem; font-weight: 700; line-height: 1.2; }
+      .wa-status { font-size: 0.65rem; color: #8696a0; }
+      .wa-body {
+        height: 344px;
+        overflow-y: auto;
+        padding: 12px 10px;
+        background:
+          radial-gradient(circle at 20% 15%, rgba(37, 211, 102, 0.05), transparent 55%),
+          #0b141a;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .wa-empty {
+        margin: auto;
+        text-align: center;
+        color: #55636b;
+        font-size: 0.75rem;
+        padding: 0 18px;
+        line-height: 1.5;
+      }
+      .wa-msg {
+        background: #005c4b;
+        border-radius: 8px 8px 8px 2px;
+        padding: 7px 9px 5px;
+        font-size: 0.745rem;
+        line-height: 1.5;
+        color: #e9edef;
+        max-width: 94%;
+        white-space: pre-wrap;
+        word-break: break-word;
+        animation: waIn 0.3s ease;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+      }
+      .wa-msg strong { color: #fff; }
+      .wa-time {
+        display: block; text-align: right; font-size: 0.62rem;
+        color: #8fb0a5; margin-top: 3px;
+      }
+      @keyframes waIn {
+        from { transform: translateY(8px) scale(0.97); opacity: 0; }
+        to { transform: translateY(0) scale(1); opacity: 1; }
+      }
+
+      .tick-log {
+        font-family: var(--mono);
+        font-size: 0.68rem;
+        color: var(--text-muted);
+        background: #0b0d13;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 9px 10px;
+        height: 104px;
+        overflow-y: auto;
+        line-height: 1.55;
+      }
+      .tick-log .ok { color: var(--green); }
+      .tick-log .warn { color: var(--orange); }
+
+      .steps-strip {
+        display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0;
+      }
+      .step-chip {
+        font-size: 0.76rem; padding: 5px 11px; border-radius: 20px;
+        background: var(--surface); border: 1px solid var(--border);
+        color: var(--text-muted); cursor: pointer; font-family: inherit;
+        transition: all 0.15s;
+      }
+      .step-chip:hover { color: var(--text); border-color: var(--primary); }
+      .step-chip.on {
+        background: rgba(108, 92, 231, 0.16);
+        border-color: var(--primary); color: #fff; font-weight: 600;
+      }
+      .step-hint {
+        margin-top: 10px; font-size: 0.85rem; color: #c3c7d6;
+        background: var(--surface); border: 1px solid var(--border);
+        border-left: 3px solid var(--primary);
+        border-radius: 8px; padding: 10px 14px;
+      }
+
+      footer {
+        border-top: 1px solid var(--border);
+        margin-top: 20px;
+        padding-top: 20px;
+        font-size: 0.8rem;
+        color: var(--text-muted);
+      }
+
+      /* ── Responsive ── */
+      @media (max-width: 1080px) {
+        .demo-shell { grid-template-columns: minmax(0, 1fr); }
+        .rail { position: static; }
+        .phone { max-width: 330px; }
+      }
+      @media (max-width: 900px) {
+        .layout { grid-template-columns: minmax(0, 1fr); }
+        .sidebar {
+          position: static; height: auto; border-right: none;
+          border-bottom: 1px solid var(--border); padding: 20px;
+        }
+        .sidebar nav { display: flex; flex-wrap: wrap; gap: 4px; }
+        .nav-label { display: none; }
+        main { padding: 26px 20px 80px; }
+        h1 { font-size: 1.75rem; }
+        .app .form-row { flex-direction: column; gap: 12px; }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="layout">
+      <!-- ══════════════ SIDEBAR ══════════════ -->
+      <aside class="sidebar">
+        <div class="brand"><span class="brand-mark">📊</span> StockPing</div>
+        <div class="brand-sub">Walkthrough &amp; live demo</div>
+        <nav id="nav">
+          <div class="nav-label">Start here</div>
+          <a href="#overview">Overview</a>
+          <a href="#demo">Live UI demo</a>
+          <div class="nav-label">Understand</div>
+          <a href="#architecture">How it works</a>
+          <a href="#lifecycle">Alert lifecycle</a>
+          <a href="#conditions">Condition types</a>
+          <div class="nav-label">Use it</div>
+          <a href="#setup">Setup in 5 minutes</a>
+          <a href="#whatsapp">WhatsApp providers</a>
+          <a href="#usage">Creating alerts</a>
+          <a href="#config">Configuration</a>
+          <div class="nav-label">Reference</div>
+          <a href="#api">HTTP API</a>
+          <a href="#structure">Project structure</a>
+          <a href="#deploy">Deployment</a>
+          <a href="#faq">Gotchas &amp; FAQ</a>
+        </nav>
+      </aside>
+
+      <!-- ══════════════ MAIN ══════════════ -->
+      <main>
+        <div class="hero">
+          <span class="eyebrow">📊 Walkthrough</span>
+          <h1>StockPing</h1>
+          <p class="lede" style="margin-top: 10px">
+            A self-hosted price-alert engine for Indian equities. Set a target on any NSE/BSE
+            stock from the browser, and the server polls Yahoo Finance in the background and
+            fires a formatted <b style="color: var(--green)">WhatsApp message</b> to your phone
+            the moment the condition is met.
+          </p>
+          <div class="hero-stats">
+            <div class="stat"><b>Node + React</b><span>Stack</span></div>
+            <div class="stat"><b>30s</b><span>Poll interval</span></div>
+            <div class="stat"><b>5</b><span>Condition types</span></div>
+            <div class="stat"><b>₹0</b><span>Running cost</span></div>
+            <div class="stat"><b>NSE / BSE</b><span>Markets</span></div>
+          </div>
+        </div>
+
+        <!-- ─────────── 1. OVERVIEW ─────────── -->
+        <section id="overview">
+          <h2><span class="num">01</span> Overview</h2>
+          <p>
+            Brokerage apps let you watch a price; they rarely let you walk away from the screen.
+            StockPing inverts that: you describe the moment you care about once, close the tab,
+            and the alert comes to you on WhatsApp — the app you already have notifications
+            turned on for.
+          </p>
+
+          <div class="grid2">
+            <div class="fcard">
+              <h4>🔔 Five condition types</h4>
+              <p>Crosses above/below (edge-triggered), plain above/below (level), and equals (±₹0.05).</p>
+            </div>
+            <div class="fcard">
+              <h4>🔎 Live stock search</h4>
+              <p>Debounced autocomplete over Yahoo Finance, filtered to NSE and BSE listings only.</p>
+            </div>
+            <div class="fcard">
+              <h4>📡 Real-time UI</h4>
+              <p>Server-Sent Events stream every price tick to the browser — no polling from the client.</p>
+            </div>
+            <div class="fcard">
+              <h4>📱 WhatsApp delivery</h4>
+              <p>CallMeBot for free personal use, or Twilio when you want a real messaging account.</p>
+            </div>
+            <div class="fcard">
+              <h4>💾 Survives restarts</h4>
+              <p>Alerts persist to a JSON file on disk, so a redeploy or crash doesn't lose your targets.</p>
+            </div>
+            <div class="fcard">
+              <h4>⏰ Optional expiry</h4>
+              <p>Give an alert a deadline and it quietly deactivates itself once the date passes.</p>
+            </div>
+          </div>
+
+          <div class="callout">
+            <b>No API keys for market data.</b> Prices come from Yahoo Finance's public chart
+            endpoint, called directly over HTTPS — no SDK, no account, no rate-limit dashboard to
+            babysit. The only credential you need is for WhatsApp delivery.
+          </div>
+        </section>
+
+        <!-- ─────────── 2. LIVE DEMO ─────────── -->
+        <section id="demo">
+          <h2><span class="num">02</span> Live UI demo</h2>
+          <p>
+            Below is the actual interface, running against a simulated market so you can try it
+            without installing anything. Prices tick every 2 seconds, alert conditions are
+            evaluated with the same logic as
+            <code>src/services/priceMonitor.js</code>, and triggered alerts render a real
+            WhatsApp message into the phone on the right.
+          </p>
+
+          <div class="steps-strip" id="tour-chips">
+            <button class="step-chip" data-step="0">▶ Guided tour</button>
+            <button class="step-chip" data-step="1">1 · Search a stock</button>
+            <button class="step-chip" data-step="2">2 · Set the condition</button>
+            <button class="step-chip" data-step="3">3 · Watch it monitor</button>
+            <button class="step-chip" data-step="4">4 · Get the WhatsApp</button>
+          </div>
+          <div class="step-hint" id="tour-hint">
+            Try it yourself: type <b>rel</b>, <b>tata</b>, or <b>infy</b> into the stock search —
+            or hit <b>Guided tour</b> and I'll drive.
+          </div>
+
+          <div class="demo-shell">
+            <!-- ── Browser window with the app ── -->
+            <div class="browser">
+              <div class="browser-bar">
+                <div class="dots"><i></i><i></i><i></i></div>
+                <div class="urlbar">localhost:3000</div>
+              </div>
+              <div class="viewport">
+                <div class="app">
+                  <div class="container">
+                    <!-- Header -->
+                    <header id="d-header">
+                      <h1>📊 StockPing</h1>
+                      <p class="subtitle">Real-time Indian stock alerts with WhatsApp notifications</p>
+                      <div class="header-actions">
+                        <span class="status-badge connected" id="d-status">Live</span>
+                        <button class="btn btn-sm btn-outline" id="d-test">📱 Test WhatsApp</button>
+                        <span class="test-msg" id="d-testmsg"></span>
+                      </div>
+                    </header>
+
+                    <!-- Create alert -->
+                    <section class="card" id="d-form-card">
+                      <h2>Create New Alert</h2>
+                      <form id="d-form" autocomplete="off">
+                        <div class="form-row">
+                          <div class="form-group search-group" id="d-search-group">
+                            <label>Stock Symbol</label>
+                            <input
+                              type="text"
+                              id="d-search"
+                              placeholder="Search stock (e.g., RELIANCE, TCS, INFY)"
+                            />
+                            <div class="search-results" id="d-results" hidden></div>
+                          </div>
+                          <div class="form-group">
+                            <label>Current Price</label>
+                            <input type="text" id="d-price" class="price-display" value="--" readonly />
+                          </div>
+                        </div>
+
+                        <div class="form-row" id="d-cond-row">
+                          <div class="form-group">
+                            <label>Condition</label>
+                            <select id="d-condition">
+                              <option value="crosses_above">Crosses Above ↑</option>
+                              <option value="crosses_below">Crosses Below ↓</option>
+                              <option value="above">Price Above ≥</option>
+                              <option value="below">Price Below ≤</option>
+                              <option value="equals">Price Equals ≈</option>
+                            </select>
+                          </div>
+                          <div class="form-group">
+                            <label>Trigger Price (₹)</label>
+                            <input type="number" step="0.05" min="0.01" id="d-trigger" placeholder="Enter target price" />
+                          </div>
+                        </div>
+
+                        <div class="form-row">
+                          <div class="form-group flex-2">
+                            <label>Alert Message (optional)</label>
+                            <input type="text" id="d-message" placeholder="Custom message to include in WhatsApp alert" />
+                          </div>
+                          <div class="form-group">
+                            <label>Expiry (optional)</label>
+                            <input type="datetime-local" id="d-expiry" />
+                          </div>
+                        </div>
+
+                        <div class="form-error" id="d-error" hidden></div>
+                        <button type="submit" class="btn btn-primary">🔔 Create Alert</button>
+                      </form>
+                    </section>
+
+                    <!-- Active -->
+                    <section class="card" id="d-active-card">
+                      <div class="section-header">
+                        <h2>Active Alerts</h2><span class="badge" id="d-active-count">0</span>
+                      </div>
+                      <div id="d-active-list"></div>
+                    </section>
+
+                    <!-- History -->
+                    <section class="card">
+                      <div class="section-header">
+                        <h2>History</h2><span class="badge" id="d-history-count">0</span>
+                      </div>
+                      <div id="d-history-list"></div>
+                    </section>
+                  </div>
+                </div>
+              </div>
+              <div class="toast-container app" id="d-toasts"></div>
+            </div>
+
+            <!-- ── Side rail ── -->
+            <div class="rail">
+              <div class="phone" id="d-phone">
+                <div class="wa-bar">
+                  <div class="wa-avatar">📈</div>
+                  <div>
+                    <div class="wa-name">StockPing</div>
+                    <div class="wa-status">via CallMeBot</div>
+                  </div>
+                </div>
+                <div class="wa-body" id="d-wa">
+                  <div class="wa-empty" id="d-wa-empty">
+                    No messages yet.<br />Alerts you create will land here when they trigger.
+                  </div>
+                </div>
+              </div>
+
+              <div class="panel">
+                <h4>Demo controls</h4>
+                <p>Nudge the simulated market so you don't have to wait for the tape.</p>
+                <button class="ctrl-btn" id="c-tour">▶ Run guided tour<small>Creates an alert and fires it</small></button>
+                <button class="ctrl-btn" id="c-fire">⚡ Force next trigger<small>Push prices toward your targets</small></button>
+                <button class="ctrl-btn" id="c-pause">⏸ Pause the market<small>Freeze price ticks</small></button>
+                <button class="ctrl-btn" id="c-reset">↺ Reset demo<small>Back to two seeded alerts</small></button>
+              </div>
+
+              <div class="panel">
+                <h4>Server log</h4>
+                <div class="tick-log" id="d-log"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="callout warn" style="margin-top: 18px">
+            <b>This demo is client-side only.</b> It ships mock quotes and a fake WhatsApp pane so
+            the walkthrough works on GitHub Pages. In the real app the price loop runs on the
+            server, quotes come from Yahoo Finance, and the message is delivered to your actual
+            phone number.
+          </div>
+        </section>
+
+        <!-- ─────────── 3. ARCHITECTURE ─────────── -->
+        <section id="architecture">
+          <h2><span class="num">03</span> How it works</h2>
+          <p>
+            One Express process does everything: it serves the built React bundle, exposes a small
+            JSON API, and runs a <code>setInterval</code> loop that polls prices and dispatches
+            notifications. There is no queue, no database, and no worker to deploy separately.
+          </p>
+
+          <div class="flow">
+            <div class="flow-node">
+              <span class="ico">🖥️</span><b>React UI</b><span>client/src</span>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-node">
+              <span class="ico">🛣️</span><b>REST + SSE</b><span>routes/alerts.js</span>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-node">
+              <span class="ico">💾</span><b>JSON store</b><span>data/alerts.json</span>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-node">
+              <span class="ico">⏱️</span><b>Price monitor</b><span>priceMonitor.js</span>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-node">
+              <span class="ico">📱</span><b>WhatsApp</b><span>whatsapp.js</span>
+            </div>
+          </div>
+
+          <h3>The five moving parts</h3>
+          <table>
+            <thead>
+              <tr><th>Module</th><th>File</th><th>Responsibility</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><b>Entry point</b></td>
+                <td><code>server.js</code></td>
+                <td>Boots Express, serves <code>public/</code> as static + SPA fallback, mounts the API, then calls <code>priceMonitor.start()</code>.</td>
+              </tr>
+              <tr>
+                <td><b>Routes</b></td>
+                <td><code>src/routes/alerts.js</code></td>
+                <td>CRUD for alerts, stock search, quote lookup, the WhatsApp test hook, and the SSE stream.</td>
+              </tr>
+              <tr>
+                <td><b>Store</b></td>
+                <td><code>src/store/alertStore.js</code></td>
+                <td>Read-modify-write of a JSON file. Every call re-reads from disk, so the file is the single source of truth.</td>
+              </tr>
+              <tr>
+                <td><b>Monitor</b></td>
+                <td><code>src/services/priceMonitor.js</code></td>
+                <td>The heartbeat. Groups alerts by symbol, fetches one quote per symbol, evaluates conditions, sends notifications, broadcasts SSE.</td>
+              </tr>
+              <tr>
+                <td><b>Adapters</b></td>
+                <td><code>stockApi.js</code>, <code>whatsapp.js</code></td>
+                <td>Thin wrappers over Yahoo Finance and CallMeBot/Twilio. Both are swappable in isolation.</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h3>The polling loop</h3>
+          <p>
+            Every tick, the monitor takes only <em>active, unexpired</em> alerts and buckets them by
+            <code>symbol:exchange</code> — so ten alerts on RELIANCE cost one HTTP request, not ten.
+            A <code>checking</code> guard means a slow tick can never overlap with the next one.
+          </p>
+          <pre><span class="c">// src/services/priceMonitor.js — one quote per distinct symbol</span>
+<span class="k">const</span> symbolMap = {}
+<span class="k">for</span> (<span class="k">const</span> alert <span class="k">of</span> activeAlerts) {
+  <span class="k">const</span> key = <span class="s">`${alert.stockSymbol}:${alert.exchange}`</span>
+  <span class="k">if</span> (!symbolMap[key]) symbolMap[key] = []
+  symbolMap[key].push(alert)
+}
+
+<span class="k">for</span> (<span class="k">const</span> [key, alerts] <span class="k">of</span> Object.entries(symbolMap)) {
+  <span class="k">const</span> [symbol, exchange] = key.split(<span class="s">':'</span>)
+  <span class="k">const</span> quote = <span class="k">await</span> stockApi.getQuote(symbol, exchange)
+  <span class="c">// …evaluate each alert against quote.price</span>
+}</pre>
+
+          <h3>Where the price comes from</h3>
+          <p>
+            A symbol is turned into a Yahoo ticker by appending the exchange suffix —
+            <code>RELIANCE</code> + NSE becomes <code>RELIANCE.NS</code>, BSE becomes
+            <code>.BO</code> — and read off the 1-minute chart endpoint's
+            <code>meta.regularMarketPrice</code>. A browser User-Agent header is set because Yahoo
+            rejects default Node agents. Every failure path returns <code>null</code> rather than
+            throwing, so one bad symbol can't take down the tick.
+          </p>
+
+          <h3>Pushing updates to the browser</h3>
+          <p>
+            <code>GET /api/alerts/events</code> holds a <code>text/event-stream</code> open and
+            registers the response in a <code>Set</code> of listeners. Each tick broadcasts either a
+            <code>price-update</code> or an <code>alert-triggered</code> event to every connected
+            client; the <code>useSSE</code> hook patches React state in place. The <b>Live</b> badge
+            in the header is simply whether that stream is open.
+          </p>
+        </section>
+
+        <!-- ─────────── 4. LIFECYCLE ─────────── -->
+        <section id="lifecycle">
+          <h2><span class="num">04</span> Alert lifecycle</h2>
+          <p>An alert moves through a small, predictable set of states:</p>
+          <ol>
+            <li>
+              <b>Created</b> — <code>POST /api/alerts</code> validates the symbol, price, and
+              condition, then writes a record with <code>active: true</code>,
+              <code>triggered: false</code>, and both price fields <code>null</code>.
+            </li>
+            <li>
+              <b>Monitored</b> — each tick stores the fresh price in
+              <code>lastCheckedPrice</code> and rolls the old one into
+              <code>previousPrice</code>. That pair is what makes <em>crossing</em> detectable
+              rather than just <em>level</em> comparison.
+            </li>
+            <li>
+              <b>Triggered</b> — the condition passes. The WhatsApp message is sent first, then
+              <code>markTriggered()</code> stamps <code>triggeredAt</code> and sets
+              <code>active: false</code>, so an alert fires exactly once instead of every 30
+              seconds thereafter.
+            </li>
+            <li>
+              <b>Paused</b> — <code>POST /api/alerts/:id/toggle</code> flips
+              <code>active</code>. Paused alerts are skipped by the monitor but stay in the list.
+            </li>
+            <li>
+              <b>Expired</b> — once <code>expiry</code> is in the past, <code>getActive()</code>
+              filters the alert out. Nothing is deleted; it just drops to History, dimmed.
+            </li>
+            <li>
+              <b>Reactivated</b> — the 🔄 button clears <code>triggered</code> and
+              <code>triggeredAt</code> and sets <code>active: true</code>, putting the same target
+              back in play.
+            </li>
+          </ol>
+
+          <div class="callout good">
+            <b>Send-then-persist, deliberately.</b> The notification is awaited <em>before</em> the
+            alert is marked triggered, and a WhatsApp failure is caught and logged rather than
+            rethrown. A provider outage still closes out the alert — you'll see it in History with
+            the trigger price recorded, and the reason in the server log.
+          </div>
+
+          <h4>Alert record shape</h4>
+          <pre>{
+  <span class="s">"id"</span>: <span class="s">"fb938fcf-b9bc-45a8-9ec6-3105e6db83a3"</span>,
+  <span class="s">"stockSymbol"</span>: <span class="s">"RELIANCE"</span>,
+  <span class="s">"stockName"</span>: <span class="s">"RELIANCE INDUSTRIES LTD"</span>,
+  <span class="s">"exchange"</span>: <span class="s">"NSE"</span>,
+  <span class="s">"condition"</span>: <span class="s">"crosses_below"</span>,
+  <span class="s">"triggerPrice"</span>: <span class="n">1299.96</span>,
+  <span class="s">"message"</span>: <span class="s">"Add to the position"</span>,
+  <span class="s">"expiry"</span>: <span class="k">null</span>,
+  <span class="s">"active"</span>: <span class="k">true</span>,
+  <span class="s">"triggered"</span>: <span class="k">false</span>,
+  <span class="s">"triggeredAt"</span>: <span class="k">null</span>,
+  <span class="s">"lastCheckedPrice"</span>: <span class="n">1408.8</span>,
+  <span class="s">"previousPrice"</span>: <span class="n">1411.2</span>,
+  <span class="s">"createdAt"</span>: <span class="s">"2026-03-10T10:13:25.063Z"</span>
+}</pre>
+        </section>
+
+        <!-- ─────────── 5. CONDITIONS ─────────── -->
+        <section id="conditions">
+          <h2><span class="num">05</span> Condition types</h2>
+          <p>
+            Two of these are <b>edge-triggered</b> (they need price history) and three are
+            <b>level-triggered</b> (they fire on the first check that matches). Picking the wrong
+            kind is the most common source of surprise, so it's worth a table.
+          </p>
+          <table>
+            <thead>
+              <tr><th>Condition</th><th>Kind</th><th>Fires when</th><th>Use it for</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>crosses_above</code> 📈</td><td>Edge</td>
+                <td><code>previous &lt; target</code> and <code>current ≥ target</code></td>
+                <td>Breakouts. Won't fire if the price was already above when you created it.</td>
+              </tr>
+              <tr>
+                <td><code>crosses_below</code> 📉</td><td>Edge</td>
+                <td><code>previous &gt; target</code> and <code>current ≤ target</code></td>
+                <td>Breakdowns and stop-loss levels.</td>
+              </tr>
+              <tr>
+                <td><code>above</code> ⬆️</td><td>Level</td>
+                <td><code>current ≥ target</code></td>
+                <td>"Tell me if it's ever above this" — fires on the very next tick if already true.</td>
+              </tr>
+              <tr>
+                <td><code>below</code> ⬇️</td><td>Level</td>
+                <td><code>current ≤ target</code></td>
+                <td>Dip-buy watch, same immediacy caveat.</td>
+              </tr>
+              <tr>
+                <td><code>equals</code> 🎯</td><td>Level</td>
+                <td><code>|current − target| &lt; 0.05</code></td>
+                <td>An exact print. Easy to miss between 30-second samples.</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <pre><span class="c">// src/services/priceMonitor.js — the whole decision</span>
+<span class="k">switch</span> (alert.condition) {
+  <span class="k">case</span> <span class="s">'crosses_above'</span>:
+    <span class="k">return</span> prev != <span class="k">null</span> &amp;&amp; prev &lt; target &amp;&amp; currentPrice &gt;= target
+  <span class="k">case</span> <span class="s">'crosses_below'</span>:
+    <span class="k">return</span> prev != <span class="k">null</span> &amp;&amp; prev &gt; target &amp;&amp; currentPrice &lt;= target
+  <span class="k">case</span> <span class="s">'above'</span>:  <span class="k">return</span> currentPrice &gt;= target
+  <span class="k">case</span> <span class="s">'below'</span>:  <span class="k">return</span> currentPrice &lt;= target
+  <span class="k">case</span> <span class="s">'equals'</span>: <span class="k">return</span> Math.abs(currentPrice - target) &lt; <span class="n">0.05</span>
+}</pre>
+
+          <div class="callout warn">
+            <b>The 30-second sampling caveat.</b> The monitor sees snapshots, not the full tape. A
+            wick that pokes through your level and retraces inside one interval is invisible to
+            <em>every</em> condition. For tight levels, drop <code>PRICE_CHECK_INTERVAL</code> to
+            10–15 seconds and prefer <code>above</code>/<code>below</code> over
+            <code>equals</code>.
+          </div>
+        </section>
+
+        <!-- ─────────── 6. SETUP ─────────── -->
+        <section id="setup">
+          <h2><span class="num">06</span> Setup in 5 minutes</h2>
+          <p>Node 18 or newer is the only prerequisite.</p>
+
+          <h4>1 · Install</h4>
+          <pre><span class="c"># installs server deps, then builds the React client via postinstall</span>
+npm install</pre>
+          <p>
+            <code>postinstall</code> runs <code>cd client &amp;&amp; npm install &amp;&amp; npm run
+            build</code>, and Vite emits the bundle to <code>public/</code> — which is exactly what
+            Express serves. That's why a fresh clone works with nothing but
+            <code>npm install &amp;&amp; npm start</code>.
+          </p>
+
+          <h4>2 · Get a WhatsApp key (CallMeBot, free)</h4>
+          <ol>
+            <li>Save <b>+34 644 51 95 23</b> to your contacts.</li>
+            <li>WhatsApp it the exact text: <code>I allow callmebot to send me messages</code></li>
+            <li>It replies with your API key, usually within a minute.</li>
+          </ol>
+
+          <h4>3 · Configure</h4>
+          <pre>cp .env.example .env</pre>
+          <pre><span class="c"># .env</span>
+CALLMEBOT_PHONE=<span class="n">919876543210</span>   <span class="c"># country code, no + and no spaces</span>
+CALLMEBOT_API_KEY=<span class="n">123456</span>       <span class="c"># the key CallMeBot sent you</span></pre>
+
+          <h4>4 · Run</h4>
+          <pre><span class="c"># production — one process, serves the built UI</span>
+npm start
+
+<span class="c"># development — two terminals</span>
+npm run dev:server   <span class="c"># Express with --watch on :3000</span>
+npm run dev:client   <span class="c"># Vite HMR on :5173, proxies /api to :3000</span></pre>
+
+          <h4>5 · Verify end to end</h4>
+          <p>
+            Open <a href="http://localhost:3000">localhost:3000</a>, confirm the badge reads
+            <b style="color: var(--green)">Live</b>, and click <b>📱 Test WhatsApp</b>. If the
+            message lands on your phone, both halves of the system are wired correctly — data in,
+            notification out.
+          </p>
+        </section>
+
+        <!-- ─────────── 7. WHATSAPP ─────────── -->
+        <section id="whatsapp">
+          <h2><span class="num">07</span> WhatsApp providers</h2>
+          <p>
+            Delivery sits behind one function, <code>sendWhatsApp(message)</code>, which dispatches
+            on <code>WHATSAPP_PROVIDER</code>. Adding a third channel means one more branch there.
+          </p>
+          <table>
+            <thead>
+              <tr><th></th><th>CallMeBot (default)</th><th>Twilio</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><b>Cost</b></td><td>Free</td><td>Free sandbox, then per-message</td></tr>
+              <tr><td><b>Setup</b></td><td>One WhatsApp message</td><td>Account, sandbox join, credentials</td></tr>
+              <tr><td><b>Recipients</b></td><td>Just you</td><td>Any opted-in number</td></tr>
+              <tr><td><b>Rate limits</b></td><td>Yes — best effort, unspecified</td><td>Documented and generous</td></tr>
+              <tr><td><b>Good for</b></td><td>Personal use, getting started</td><td>Anything you rely on</td></tr>
+            </tbody>
+          </table>
+
+          <h4>Switching to Twilio</h4>
+          <pre><span class="c"># .env</span>
+WHATSAPP_PROVIDER=twilio
+TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxx
+TWILIO_AUTH_TOKEN=your_auth_token
+TWILIO_WHATSAPP_FROM=whatsapp:+<span class="n">14155238886</span>   <span class="c"># sandbox number</span>
+TWILIO_WHATSAPP_TO=whatsapp:+<span class="n">919876543210</span></pre>
+
+          <h4>What a triggered message looks like</h4>
+          <pre>📈 <span class="k">*Stock Alert Triggered!*</span>
+
+📊 <span class="k">*RELIANCE INDUSTRIES LTD*</span> (RELIANCE.NSE)
+💰 Current Price: ₹<span class="n">1425.60</span>
+🎯 Target: ₹<span class="n">1420.00</span> (crossed above)
+
+📝 Trim 20% here
+
+🕐 <span class="n">18</span>/<span class="n">8</span>/<span class="n">2026</span>, <span class="n">2</span>:<span class="n">41</span>:<span class="n">07</span> pm</pre>
+          <p>
+            Asterisks are WhatsApp bold markup. Timestamps are rendered in
+            <code>Asia/Kolkata</code> regardless of where the server runs, which matters the moment
+            you deploy to a US-region host.
+          </p>
+        </section>
+
+        <!-- ─────────── 8. USAGE ─────────── -->
+        <section id="usage">
+          <h2><span class="num">08</span> Creating alerts</h2>
+          <ol>
+            <li>
+              <b>Search the stock.</b> Type at least two characters; after a 400 ms debounce the
+              dropdown shows NSE/BSE matches. You must pick from the list — the form refuses free
+              text, because the symbol has to be one Yahoo recognises.
+            </li>
+            <li>
+              <b>Check the current price.</b> Selecting a result fetches a live quote and fills the
+              read-only Current Price box. This is your anchor for choosing a sensible target.
+            </li>
+            <li>
+              <b>Pick a condition.</b> See <a href="#conditions">§05</a> — edge vs level is the
+              decision that matters.
+            </li>
+            <li>
+              <b>Enter the trigger price</b> in ₹. Must be positive; validated on both client and
+              server.
+            </li>
+            <li>
+              <b>Add a message</b> (optional). Free text appended to the WhatsApp alert — this is
+              where the <em>reason</em> goes, so the notification tells you what to do, not just
+              what happened. "Trim 20%" beats re-deriving your thesis on a phone screen.
+            </li>
+            <li>
+              <b>Set an expiry</b> (optional). After this datetime the alert stops being monitored.
+            </li>
+            <li><b>Create.</b> Monitoring starts on the next tick — at most 30 seconds away.</li>
+          </ol>
+
+          <h4>Managing what you've made</h4>
+          <ul>
+            <li><b>⏸️ / ▶️</b> — pause or resume without losing the alert.</li>
+            <li><b>🔄</b> — re-arm a triggered alert with the same target.</li>
+            <li><b>🗑️</b> — delete permanently (with a confirm prompt).</li>
+            <li>
+              <b>Active vs History</b> — the UI splits the list itself: anything paused, triggered,
+              or expired drops to History.
+            </li>
+          </ul>
+        </section>
+
+        <!-- ─────────── 9. CONFIG ─────────── -->
+        <section id="config">
+          <h2><span class="num">09</span> Configuration</h2>
+          <p>All settings are environment variables, read once in <code>src/config.js</code>.</p>
+          <table>
+            <thead>
+              <tr><th>Variable</th><th>Default</th><th>Notes</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>PORT</code></td><td><code>3000</code></td><td>HTTP port for the whole app.</td></tr>
+              <tr><td><code>PRICE_CHECK_INTERVAL</code></td><td><code>30</code></td><td>Seconds between ticks. Below ~10s you're leaning on Yahoo's goodwill.</td></tr>
+              <tr><td><code>WHATSAPP_PROVIDER</code></td><td><code>callmebot</code></td><td><code>callmebot</code> or <code>twilio</code>.</td></tr>
+              <tr><td><code>CALLMEBOT_PHONE</code></td><td>—</td><td>Country code, digits only, no <code>+</code>.</td></tr>
+              <tr><td><code>CALLMEBOT_API_KEY</code></td><td>—</td><td>From the CallMeBot activation reply.</td></tr>
+              <tr><td><code>TWILIO_ACCOUNT_SID</code></td><td>—</td><td>Required when provider is <code>twilio</code>.</td></tr>
+              <tr><td><code>TWILIO_AUTH_TOKEN</code></td><td>—</td><td>Required when provider is <code>twilio</code>.</td></tr>
+              <tr><td><code>TWILIO_WHATSAPP_FROM</code></td><td>—</td><td>Must carry the <code>whatsapp:</code> prefix.</td></tr>
+              <tr><td><code>TWILIO_WHATSAPP_TO</code></td><td>—</td><td>Must carry the <code>whatsapp:</code> prefix.</td></tr>
+            </tbody>
+          </table>
+          <div class="callout">
+            <b>Credentials are read at boot.</b> Editing <code>.env</code> needs a restart —
+            <code>npm run dev:server</code> uses <code>node --watch</code>, so it reloads itself.
+          </div>
+        </section>
+
+        <!-- ─────────── 10. API ─────────── -->
+        <section id="api">
+          <h2><span class="num">10</span> HTTP API</h2>
+          <p>Everything is mounted under <code>/api/alerts</code> and speaks JSON.</p>
+          <table>
+            <thead>
+              <tr><th>Endpoint</th><th>Description</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><span class="method get">GET</span> <code>/api/alerts</code></td><td>Every alert, newest last.</td></tr>
+              <tr><td><span class="method get">GET</span> <code>/api/alerts/active</code></td><td>Only alerts the monitor will actually check.</td></tr>
+              <tr><td><span class="method post">POST</span> <code>/api/alerts</code></td><td>Create. Requires <code>stockSymbol</code> and a positive <code>triggerPrice</code>; <code>condition</code> must be one of the five. → <code>201</code></td></tr>
+              <tr><td><span class="method put">PUT</span> <code>/api/alerts/:id</code></td><td>Shallow-merge patch of any fields. → <code>404</code> if unknown.</td></tr>
+              <tr><td><span class="method del">DELETE</span> <code>/api/alerts/:id</code></td><td>Remove permanently.</td></tr>
+              <tr><td><span class="method post">POST</span> <code>/api/alerts/:id/toggle</code></td><td>Flip <code>active</code> and clear <code>triggered</code>.</td></tr>
+              <tr><td><span class="method get">GET</span> <code>/api/alerts/search?q=</code></td><td>Yahoo symbol search, filtered to NSE/BSE.</td></tr>
+              <tr><td><span class="method get">GET</span> <code>/api/alerts/quote/:symbol?exchange=NSE</code></td><td>Live quote: price, change, %change, market state.</td></tr>
+              <tr><td><span class="method post">POST</span> <code>/api/alerts/test-whatsapp</code></td><td>Send a fixed test message. → <code>500</code> with the provider error if misconfigured.</td></tr>
+              <tr><td><span class="method get">GET</span> <code>/api/alerts/events</code></td><td>SSE stream: <code>connected</code>, <code>price-update</code>, <code>alert-triggered</code>.</td></tr>
+            </tbody>
+          </table>
+
+          <h4>Create an alert from the terminal</h4>
+          <pre>curl -X POST http://localhost:3000/api/alerts \
+  -H <span class="s">'Content-Type: application/json'</span> \
+  -d <span class="s">'{
+    "stockSymbol": "RELIANCE",
+    "stockName": "RELIANCE INDUSTRIES LTD",
+    "exchange": "NSE",
+    "condition": "crosses_above",
+    "triggerPrice": 1450,
+    "message": "Breakout — check volume"
+  }'</span></pre>
+
+          <h4>Watch the event stream</h4>
+          <pre>curl -N http://localhost:3000/api/alerts/events
+
+<span class="c">event: connected</span>
+<span class="c">data: {}</span>
+
+<span class="c">event: price-update</span>
+<span class="c">data: {"id":"fb93…","price":1408.8,"change":-2.4,"changePercent":-0.17}</span></pre>
+        </section>
+
+        <!-- ─────────── 11. STRUCTURE ─────────── -->
+        <section id="structure">
+          <h2><span class="num">11</span> Project structure</h2>
+          <div class="tree">
+<span class="dir">.</span>
+├── server.js                  <span class="cm"># Express app + static hosting + monitor boot</span>
+├── package.json               <span class="cm"># scripts; postinstall builds the client</span>
+├── .env.example               <span class="cm"># copy to .env and fill in</span>
+├── Dockerfile                 <span class="cm"># node:22-slim, single-stage</span>
+├── render.yaml                <span class="cm"># Render blueprint</span>
+├── <span class="dir">src/</span>
+│   ├── config.js              <span class="cm"># env → typed config object</span>
+│   ├── <span class="dir">routes/</span>
+│   │   └── alerts.js          <span class="cm"># REST + SSE endpoints</span>
+│   ├── <span class="dir">services/</span>
+│   │   ├── stockApi.js        <span class="cm"># Yahoo Finance quote + search</span>
+│   │   ├── priceMonitor.js    <span class="cm"># polling loop, conditions, broadcast</span>
+│   │   └── whatsapp.js        <span class="cm"># CallMeBot / Twilio senders</span>
+│   └── <span class="dir">store/</span>
+│       └── alertStore.js      <span class="cm"># JSON-file persistence</span>
+├── <span class="dir">client/</span>                    <span class="cm"># React + Vite source</span>
+│   └── <span class="dir">src/</span>
+│       ├── App.jsx            <span class="cm"># state, SSE wiring, active/history split</span>
+│       ├── App.css            <span class="cm"># the dark theme this page borrows</span>
+│       ├── api.js             <span class="cm"># fetch wrappers per endpoint</span>
+│       ├── <span class="dir">hooks/</span>useSSE.js     <span class="cm"># EventSource lifecycle</span>
+│       └── <span class="dir">components/</span>
+│           ├── Header.jsx          <span class="cm"># title, Live badge, test button</span>
+│           ├── StockSearch.jsx     <span class="cm"># debounced autocomplete + quote</span>
+│           ├── CreateAlertForm.jsx <span class="cm"># the form</span>
+│           ├── AlertList.jsx       <span class="cm"># section wrapper + count badge</span>
+│           ├── AlertCard.jsx       <span class="cm"># one alert row</span>
+│           └── Toast.jsx           <span class="cm"># transient notifications</span>
+├── <span class="dir">public/</span>                   <span class="cm"># Vite build output (generated, gitignored)</span>
+├── <span class="dir">data/</span>                     <span class="cm"># alerts.json (generated, gitignored)</span>
+└── <span class="dir">docs/</span>index.html          <span class="cm"># this walkthrough</span>
+          </div>
+        </section>
+
+        <!-- ─────────── 12. DEPLOY ─────────── -->
+        <section id="deploy">
+          <h2><span class="num">12</span> Deployment</h2>
+          <p>
+            One requirement dominates the choice: <b>the process must stay awake</b>. A host that
+            sleeps on idle isn't slow, it's silently wrong — nothing polls while it's asleep, so
+            the alert you were waiting for never fires.
+          </p>
+          <table>
+            <thead>
+              <tr><th>Host</th><th>Free tier</th><th>Always on?</th><th>Verdict</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><b>Koyeb</b></td><td>1 nano instance</td><td>✅ Yes</td><td>Best free fit.</td></tr>
+              <tr><td><b>Fly.io</b></td><td>3 shared VMs</td><td>✅ With autostop off</td><td>Good; needs a little config.</td></tr>
+              <tr><td><b>Railway</b></td><td>500 hrs + $5 credit</td><td>⚠️ ~20 days/mo</td><td>Fine, runs out late in the month.</td></tr>
+              <tr><td><b>Render</b></td><td>Web service</td><td>❌ Sleeps after 15 min</td><td>Easiest setup, misses alerts. $7/mo fixes it.</td></tr>
+            </tbody>
+          </table>
+
+          <h4>Render (blueprint included)</h4>
+          <p>
+            <code>render.yaml</code> already declares the build and start commands. Point Render at
+            the repo, then set <code>CALLMEBOT_PHONE</code> and <code>CALLMEBOT_API_KEY</code> in the
+            dashboard — they're marked <code>sync: false</code> so they never live in git.
+          </p>
+
+          <h4>Docker / Fly</h4>
+          <pre><span class="c"># build and run anywhere</span>
+docker build -t stockping .
+docker run -p <span class="n">3000</span>:<span class="n">3000</span> --env-file .env stockping
+
+<span class="c"># or on Fly</span>
+fly launch
+fly secrets set CALLMEBOT_PHONE=<span class="n">919876543210</span> CALLMEBOT_API_KEY=your_key
+fly deploy</pre>
+
+          <div class="callout warn">
+            <b>Ephemeral disks lose your alerts.</b> Render and Railway reset the filesystem on
+            every deploy, and <code>data/alerts.json</code> goes with it. Attach a volume, or swap
+            <code>alertStore.js</code> for SQLite/Postgres — it's the one module you'd need to
+            touch, since every other file talks to alerts through its interface.
+          </div>
+        </section>
+
+        <!-- ─────────── 13. FAQ ─────────── -->
+        <section id="faq">
+          <h2><span class="num">13</span> Gotchas &amp; FAQ</h2>
+
+          <h4>My alert never fired even though the price passed my target.</h4>
+          <p>
+            Almost always an edge-vs-level mismatch, or sampling. <code>crosses_above</code> needs a
+            prior tick <em>below</em> the target — if the price was already above when you created
+            the alert, there's no crossing to observe. Use <code>above</code> for "is it above".
+            And with a 30-second interval, a brief wick through the level between samples is never
+            seen; lower <code>PRICE_CHECK_INTERVAL</code> for tight levels.
+          </p>
+
+          <h4>The Live badge says Disconnected.</h4>
+          <p>
+            The <code>EventSource</code> dropped. In dev, check that the Express server on
+            <code>:3000</code> is actually up — Vite proxies <code>/api</code> to it. Behind a
+            reverse proxy, make sure response buffering is off for
+            <code>/api/alerts/events</code>; nginx in particular will hold an SSE stream hostage
+            without <code>proxy_buffering off</code>.
+          </p>
+
+          <h4>Test WhatsApp returns an error.</h4>
+          <p>
+            The error text is the provider's own, surfaced verbatim. For CallMeBot: confirm the
+            activation message was sent from the same number you put in
+            <code>CALLMEBOT_PHONE</code>, with country code and no <code>+</code>. Keys are
+            occasionally slow to activate.
+          </p>
+
+          <h4>Prices don't move.</h4>
+          <p>
+            Expected outside 09:15–15:30 IST — the monitor still polls, but
+            <code>regularMarketPrice</code> sits at the close. The quote's
+            <code>marketState</code> field tells you which side of the bell you're on.
+          </p>
+
+          <h4>Can I get alerts for more than one person?</h4>
+          <p>
+            Not as built — one recipient is configured globally. Twilio makes this
+            straightforward: add a <code>recipient</code> field to the alert record and pass it
+            through <code>sendWhatsApp</code> to the <code>To</code> parameter.
+          </p>
+
+          <h4>Is this a trading bot?</h4>
+          <p>
+            No. It watches prices and messages you. There is no broker integration and no order
+            placement anywhere in the codebase.
+          </p>
+
+          <h4>What would I change first for real use?</h4>
+          <ul>
+            <li>Swap the JSON store for SQLite — concurrent writes to a file are racy under load.</li>
+            <li>Add auth; every endpoint is currently open to whoever can reach the port.</li>
+            <li>Retry WhatsApp sends, and surface the failure in the UI rather than only in logs.</li>
+            <li>Cache quotes briefly so many alerts on one symbol survive a Yahoo hiccup.</li>
+          </ul>
+        </section>
+
+        <footer>
+          <b>StockPing</b> — self-hosted NSE/BSE price alerts with WhatsApp delivery. Market data
+          from Yahoo Finance's public endpoints; for personal, informational use only, and not
+          investment advice.
+        </footer>
+      </main>
+    </div>
+
+    <script>
+      /* ═══════════════════════════════════════════════════════════
+         Sidebar scroll-spy
+         ═══════════════════════════════════════════════════════════ */
+      (function () {
+        const links = [...document.querySelectorAll('#nav a')]
+        const targets = links
+          .map((a) => document.querySelector(a.hash))
+          .filter(Boolean)
+
+        const spy = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((e) => {
+              if (!e.isIntersecting) return
+              links.forEach((l) => l.classList.toggle('active', l.hash === '#' + e.target.id))
+            })
+          },
+          { rootMargin: '-15% 0px -70% 0px' },
+        )
+        targets.forEach((t) => spy.observe(t))
+      })();
+
+      /* ═══════════════════════════════════════════════════════════
+         DEMO — mirrors the real app's behaviour against a fake market
+         ═══════════════════════════════════════════════════════════ */
+      (function () {
+        // ── Mock universe ───────────────────────────────────────
+        const UNIVERSE = [
+          { symbol: 'RELIANCE',   name: 'RELIANCE INDUSTRIES LTD',       exchange: 'NSE', base: 1408.8 },
+          { symbol: 'TCS',        name: 'TATA CONSULTANCY SERVICES LTD',  exchange: 'NSE', base: 3186.45 },
+          { symbol: 'INFY',       name: 'INFOSYS LTD',                    exchange: 'NSE', base: 1522.3 },
+          { symbol: 'TMPV',       name: 'TATA MOTORS PASS VEH LTD',       exchange: 'NSE', base: 345.2 },
+          { symbol: 'TATASTEEL',  name: 'TATA STEEL LTD',                 exchange: 'NSE', base: 168.75 },
+          { symbol: 'HDFCBANK',   name: 'HDFC BANK LTD',                  exchange: 'NSE', base: 1712.6 },
+          { symbol: 'SBIN',       name: 'STATE BANK OF INDIA',            exchange: 'NSE', base: 812.05 },
+          { symbol: 'ITC',        name: 'ITC LTD',                        exchange: 'NSE', base: 421.9 },
+          { symbol: 'WIPRO',      name: 'WIPRO LTD',                      exchange: 'NSE', base: 252.15 },
+          { symbol: 'BAJFINANCE', name: 'BAJAJ FINANCE LTD',              exchange: 'BSE', base: 6890.0 },
+        ]
+
+        const CONDITION_LABELS = {
+          crosses_above: 'Crosses Above',
+          crosses_below: 'Crosses Below',
+          above: 'Above',
+          below: 'Below',
+          equals: 'Equals',
+        }
+        const CONDITION_ICONS = {
+          crosses_above: '📈', crosses_below: '📉',
+          above: '⬆️', below: '⬇️', equals: '🎯',
+        }
+        const COND_TEXT = {
+          crosses_above: 'crossed above', crosses_below: 'crossed below',
+          above: 'is above', below: 'is below', equals: 'reached',
+        }
+
+        // ── Element handles ─────────────────────────────────────
+        const $ = (id) => document.getElementById(id)
+        const el = {
+          search: $('d-search'), results: $('d-results'), price: $('d-price'),
+          condition: $('d-condition'), trigger: $('d-trigger'),
+          message: $('d-message'), expiry: $('d-expiry'),
+          form: $('d-form'), error: $('d-error'),
+          activeList: $('d-active-list'), historyList: $('d-history-list'),
+          activeCount: $('d-active-count'), historyCount: $('d-history-count'),
+          toasts: $('d-toasts'), wa: $('d-wa'), waEmpty: $('d-wa-empty'),
+          log: $('d-log'), status: $('d-status'),
+          test: $('d-test'), testMsg: $('d-testmsg'),
+          hint: $('tour-hint'),
+        }
+
+        // ── State ───────────────────────────────────────────────
+        let prices = {}
+        let bias = {}
+        let alerts = []
+        let selected = null
+        let paused = false
+        let seq = 0
+        let searchTimer = null
+        let tourTimers = []
+        let tourAlertId = null
+        let onTourTrigger = null
+
+        const key = (a) => a.stockSymbol + ':' + a.exchange
+        const rupees = (n) => '₹' + Number(n).toFixed(2)
+
+        function resetPrices() {
+          prices = {}
+          bias = {}
+          UNIVERSE.forEach((s) => { prices[s.symbol + ':' + s.exchange] = s.base })
+        }
+
+        function seed() {
+          alerts = [
+            {
+              id: 'seed-1', stockSymbol: 'TMPV', stockName: 'TATA MOTORS PASS VEH LTD',
+              exchange: 'NSE', condition: 'below', triggerPrice: 325.0,
+              message: '', expiry: null, active: true, triggered: false,
+              triggeredAt: null, lastCheckedPrice: 345.2, previousPrice: 345.2,
+            },
+            {
+              id: 'seed-2', stockSymbol: 'RELIANCE', stockName: 'RELIANCE INDUSTRIES LTD',
+              exchange: 'NSE', condition: 'crosses_above', triggerPrice: 1425.0,
+              message: 'Breakout — check volume', expiry: null, active: true,
+              triggered: false, triggeredAt: null, lastCheckedPrice: 1408.8,
+              previousPrice: 1408.8,
+            },
+          ]
+        }
+
+        // ── Logging pane ────────────────────────────────────────
+        function log(text, cls) {
+          const line = document.createElement('div')
+          if (cls) line.className = cls
+          const t = new Date().toLocaleTimeString('en-IN', { hour12: false })
+          line.textContent = t + '  ' + text
+          el.log.appendChild(line)
+          while (el.log.childElementCount > 60) el.log.firstChild.remove()
+          el.log.scrollTop = el.log.scrollHeight
+        }
+
+        // ── Toasts ──────────────────────────────────────────────
+        function toast(msg, type) {
+          const t = document.createElement('div')
+          t.className = 'toast ' + (type || 'info')
+          t.textContent = msg
+          el.toasts.appendChild(t)
+          setTimeout(() => t.remove(), 4000)
+        }
+
+        // ── WhatsApp pane ───────────────────────────────────────
+        function waSend(text) {
+          el.waEmpty.hidden = true
+          const bubble = document.createElement('div')
+          bubble.className = 'wa-msg'
+          // *bold* → <strong>, everything else escaped
+          const safe = text
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/\*([^*\n]+)\*/g, '<strong>$1</strong>')
+          const stamp = new Date().toLocaleTimeString('en-IN', {
+            hour: '2-digit', minute: '2-digit',
+          })
+          bubble.innerHTML = safe + '<span class="wa-time">' + stamp + ' ✓✓</span>'
+          el.wa.appendChild(bubble)
+          el.wa.scrollTop = el.wa.scrollHeight
+        }
+
+        // ── formatMessage(), same shape as the server's ──────────
+        function formatMessage(alert, price) {
+          const arrow = price >= (alert.previousPrice || price) ? '📈' : '📉'
+          const cond = COND_TEXT[alert.condition] || 'hit'
+          let m = arrow + ' *Stock Alert Triggered!*\n\n'
+          m += '📊 *' + alert.stockName + '* (' + alert.stockSymbol + '.' + alert.exchange + ')\n'
+          m += '💰 Current Price: ₹' + price.toFixed(2) + '\n'
+          m += '🎯 Target: ₹' + alert.triggerPrice.toFixed(2) + ' (' + cond + ')\n'
+          if (alert.message) m += '\n📝 ' + alert.message + '\n'
+          m += '\n🕐 ' + new Date().toLocaleString('en-IN')
+          return m
+        }
+
+        // ── checkCondition(), verbatim from priceMonitor.js ──────
+        function checkCondition(alert, currentPrice) {
+          const prev = alert.previousPrice
+          const target = alert.triggerPrice
+          switch (alert.condition) {
+            case 'crosses_above': return prev != null && prev < target && currentPrice >= target
+            case 'crosses_below': return prev != null && prev > target && currentPrice <= target
+            case 'above': return currentPrice >= target
+            case 'below': return currentPrice <= target
+            case 'equals': return Math.abs(currentPrice - target) < 0.05
+            default: return false
+          }
+        }
+
+        // ── Rendering ───────────────────────────────────────────
+        function isExpired(a) {
+          return a.expiry && new Date(a.expiry) < new Date() && !a.triggered
+        }
+
+        function card(a) {
+          const active = a.active && !a.triggered && !isExpired(a)
+          const cls = a.triggered ? ' triggered' : isExpired(a) ? ' expired' : ''
+          const priceCls = a.lastCheckedPrice >= a.triggerPrice ? 'up' : 'down'
+
+          const div = document.createElement('div')
+          div.className = 'alert-item' + cls
+
+          let info = '<div class="alert-stock">' + a.stockName +
+            '<span class="exchange">' + a.stockSymbol + '.' + a.exchange + '</span></div>' +
+            '<div class="alert-condition">' + (CONDITION_LABELS[a.condition] || a.condition) +
+            ' <span class="price-target">' + rupees(a.triggerPrice) + '</span></div>'
+          if (a.message) info += '<div class="alert-message">📝 ' + a.message + '</div>'
+          if (a.expiry) {
+            info += '<div class="alert-expiry">⏰ Expires: ' +
+              new Date(a.expiry).toLocaleString('en-IN') + '</div>'
+          }
+          if (a.triggered) {
+            info += '<div class="alert-triggered-info">✅ Triggered at ' +
+              rupees(a.lastCheckedPrice) + ' on ' +
+              new Date(a.triggeredAt).toLocaleString('en-IN') + '</div>'
+          }
+
+          const actions = a.triggered
+            ? '<button class="btn-icon" data-act="reactivate" title="Reactivate">🔄</button>'
+            : '<button class="btn-icon" data-act="toggle" title="' +
+              (active ? 'Pause' : 'Resume') + '">' + (active ? '⏸️' : '▶️') + '</button>'
+
+          div.innerHTML =
+            '<div class="alert-icon">' +
+              (a.triggered ? '✅' : CONDITION_ICONS[a.condition] || '🔔') +
+            '</div>' +
+            '<div class="alert-info">' + info + '</div>' +
+            '<div class="alert-price-col"><div class="alert-current-price ' + priceCls + '">' +
+              (a.lastCheckedPrice ? rupees(a.lastCheckedPrice) : '--') +
+            '</div></div>' +
+            '<div class="alert-actions">' + actions +
+              '<button class="btn-icon" data-act="delete" title="Delete">🗑️</button></div>'
+
+          div.querySelectorAll('[data-act]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const act = btn.dataset.act
+              if (act === 'delete') {
+                alerts = alerts.filter((x) => x.id !== a.id)
+                toast('Alert deleted', 'info')
+                log('DELETE /api/alerts/' + a.id.slice(0, 8))
+              } else if (act === 'toggle') {
+                a.active = !a.active
+                a.triggered = false
+                toast('Alert toggled', 'info')
+                log('POST /api/alerts/' + a.id.slice(0, 8) + '/toggle → active=' + a.active)
+              } else {
+                a.active = true
+                a.triggered = false
+                a.triggeredAt = null
+                a.previousPrice = a.lastCheckedPrice
+                toast('Alert reactivated', 'success')
+                log('PUT /api/alerts/' + a.id.slice(0, 8) + ' → re-armed')
+              }
+              render()
+            })
+          })
+          return div
+        }
+
+        function render() {
+          const activeSet = alerts.filter((a) => a.active && !a.triggered && !isExpired(a))
+          const history = alerts.filter((a) => !a.active || a.triggered || isExpired(a))
+
+          el.activeList.replaceChildren(
+            activeSet.length
+              ? document.createDocumentFragment()
+              : Object.assign(document.createElement('p'), {
+                  className: 'empty-state',
+                  textContent: 'No active alerts. Create one above!',
+                }),
+          )
+          activeSet.forEach((a) => el.activeList.appendChild(card(a)))
+
+          el.historyList.replaceChildren(
+            history.length
+              ? document.createDocumentFragment()
+              : Object.assign(document.createElement('p'), {
+                  className: 'empty-state',
+                  textContent: 'No triggered alerts yet.',
+                }),
+          )
+          history.forEach((a) => el.historyList.appendChild(card(a)))
+
+          el.activeCount.textContent = activeSet.length
+          el.historyCount.textContent = history.length
+        }
+
+        // ── The simulated monitor tick ──────────────────────────
+        function tick() {
+          if (paused) return
+
+          // random walk every symbol, plus any bias the demo controls added
+          Object.keys(prices).forEach((k) => {
+            const drift = (Math.random() - 0.5) * 0.006 + (bias[k] || 0)
+            prices[k] = Math.max(1, prices[k] * (1 + drift))
+          })
+
+          const activeSet = alerts.filter((a) => a.active && !a.triggered && !isExpired(a))
+          if (!activeSet.length) return
+
+          const symbols = [...new Set(activeSet.map(key))]
+          log('[Monitor] checking ' + activeSet.length + ' alert(s), ' +
+              symbols.length + ' quote(s)')
+
+          activeSet.forEach((a) => {
+            const current = Math.round(prices[key(a)] * 100) / 100
+            if (checkCondition(a, current)) {
+              a.previousPrice = a.lastCheckedPrice
+              a.lastCheckedPrice = current
+              a.triggered = true
+              a.active = false
+              a.triggeredAt = new Date().toISOString()
+              delete bias[key(a)]
+              log('[Monitor] TRIGGERED ' + a.stockName + ' @ ' + rupees(current), 'ok')
+              log('[WhatsApp] sent via callmebot', 'ok')
+              waSend(formatMessage(a, current))
+              toast('🔔 Alert triggered! Check your WhatsApp.', 'success')
+              // the guided tour advances on the real trigger, not a fixed timer
+              if (a.id === tourAlertId && onTourTrigger) {
+                const fn = onTourTrigger
+                onTourTrigger = null
+                setTimeout(fn, 600)
+              }
+            } else {
+              a.previousPrice = a.lastCheckedPrice
+              a.lastCheckedPrice = current
+            }
+          })
+          render()
+        }
+
+        // ── Stock search (debounced, like StockSearch.jsx) ──────
+        function renderResults(items, loading) {
+          el.results.hidden = false
+          if (loading) {
+            el.results.innerHTML = '<div class="search-item muted">Searching...</div>'
+            return
+          }
+          if (!items.length) {
+            el.results.innerHTML = '<div class="search-item muted">No results found</div>'
+            return
+          }
+          el.results.replaceChildren()
+          items.forEach((s) => {
+            const row = document.createElement('div')
+            row.className = 'search-item'
+            row.innerHTML =
+              '<span class="symbol">' + s.symbol + '</span>' +
+              '<span class="exchange-tag">' + s.exchange + '</span><br>' +
+              '<span class="name">' + s.name + '</span>'
+            row.addEventListener('click', () => pick(s))
+            el.results.appendChild(row)
+          })
+        }
+
+        function pick(stock) {
+          selected = stock
+          el.search.value = stock.symbol + ' — ' + stock.name
+          el.results.hidden = true
+          const p = prices[stock.symbol + ':' + stock.exchange]
+          el.price.value = rupees(p)
+          el.price.classList.add('active')
+          log('GET /api/alerts/quote/' + stock.symbol + '?exchange=' + stock.exchange +
+              ' → ' + rupees(p))
+        }
+
+        el.search.addEventListener('input', () => {
+          const q = el.search.value.trim()
+          selected = null
+          el.price.value = '--'
+          el.price.classList.remove('active')
+          clearTimeout(searchTimer)
+          if (q.length < 2) { el.results.hidden = true; return }
+          renderResults([], true)
+          searchTimer = setTimeout(() => {
+            const needle = q.toLowerCase()
+            const hits = UNIVERSE.filter(
+              (s) =>
+                s.symbol.toLowerCase().includes(needle) ||
+                s.name.toLowerCase().includes(needle),
+            )
+            log('GET /api/alerts/search?q=' + q + ' → ' + hits.length + ' result(s)')
+            renderResults(hits, false)
+          }, 400)
+        })
+
+        document.addEventListener('mousedown', (e) => {
+          if (!$('d-search-group').contains(e.target)) el.results.hidden = true
+        })
+
+        // ── Create alert ────────────────────────────────────────
+        el.form.addEventListener('submit', (e) => {
+          e.preventDefault()
+          el.error.hidden = true
+          if (!selected) {
+            el.error.textContent = 'Please select a stock from search results'
+            el.error.hidden = false
+            return
+          }
+          const target = parseFloat(el.trigger.value)
+          if (!target || target <= 0) {
+            el.error.textContent = 'Enter a valid trigger price'
+            el.error.hidden = false
+            return
+          }
+          const current = Math.round(prices[selected.symbol + ':' + selected.exchange] * 100) / 100
+          const alert = {
+            id: 'a' + ++seq,
+            stockSymbol: selected.symbol,
+            stockName: selected.name,
+            exchange: selected.exchange,
+            condition: el.condition.value,
+            triggerPrice: target,
+            message: el.message.value,
+            expiry: el.expiry.value ? new Date(el.expiry.value).toISOString() : null,
+            active: true, triggered: false, triggeredAt: null,
+            lastCheckedPrice: current, previousPrice: current,
+          }
+          alerts.push(alert)
+          log('POST /api/alerts → 201 ' + alert.stockSymbol + ' ' +
+              alert.condition + ' ' + rupees(target))
+          toast('Alert created for ' + alert.stockName, 'success')
+
+          el.form.reset()
+          el.condition.value = 'crosses_above'
+          el.price.value = '--'
+          el.price.classList.remove('active')
+          selected = null
+          render()
+        })
+
+        // ── Test WhatsApp ───────────────────────────────────────
+        el.test.addEventListener('click', () => {
+          el.test.disabled = true
+          el.test.textContent = '⏳ Sending...'
+          log('POST /api/alerts/test-whatsapp')
+          setTimeout(() => {
+            waSend(
+              '🔔 Test message from StockPing!\n\n' +
+                'Your WhatsApp integration is working correctly.',
+            )
+            el.test.disabled = false
+            el.test.textContent = '📱 Test WhatsApp'
+            el.testMsg.textContent = '✅ Sent! Check WhatsApp.'
+            log('[WhatsApp] test delivered', 'ok')
+            setTimeout(() => (el.testMsg.textContent = ''), 4000)
+          }, 700)
+        })
+
+        // ── Demo controls ───────────────────────────────────────
+        $('c-fire').addEventListener('click', () => {
+          const pending = alerts.filter((a) => a.active && !a.triggered && !isExpired(a))
+          if (!pending.length) {
+            toast('No active alerts to trigger', 'error')
+            return
+          }
+          pending.forEach((a) => {
+            const k = key(a)
+            const up = ['crosses_above', 'above'].includes(a.condition)
+            // walk the price toward the target from the correct side
+            const dir = up ? 1 : -1
+            prices[k] = a.triggerPrice * (1 - dir * 0.004)
+            a.previousPrice = Math.round(prices[k] * 100) / 100
+            a.lastCheckedPrice = a.previousPrice
+            bias[k] = dir * 0.004
+          })
+          log('[Demo] nudging ' + pending.length + ' symbol(s) toward target', 'warn')
+          toast('Market nudged toward your targets', 'info')
+          paused = false
+          setPauseLabel()
+          render()
+        })
+
+        function setPauseLabel() {
+          $('c-pause').innerHTML = paused
+            ? '▶ Resume the market<small>Restart price ticks</small>'
+            : '⏸ Pause the market<small>Freeze price ticks</small>'
+          el.status.textContent = paused ? 'Disconnected' : 'Live'
+          el.status.className = 'status-badge ' + (paused ? 'disconnected' : 'connected')
+        }
+
+        $('c-pause').addEventListener('click', () => {
+          paused = !paused
+          setPauseLabel()
+          log(paused ? '[Monitor] stopped' : '[Monitor] started', 'warn')
+        })
+
+        $('c-reset').addEventListener('click', () => {
+          tourTimers.forEach(clearTimeout)
+          tourTimers = []
+          tourAlertId = null
+          onTourTrigger = null
+          document.querySelectorAll('.spot').forEach((n) => n.classList.remove('spot'))
+          document.querySelectorAll('.step-chip').forEach((c) => c.classList.remove('on'))
+          resetPrices()
+          seed()
+          el.wa.replaceChildren(el.waEmpty)
+          el.waEmpty.hidden = false
+          el.log.replaceChildren()
+          el.form.reset()
+          el.condition.value = 'crosses_above'
+          el.price.value = '--'
+          el.price.classList.remove('active')
+          selected = null
+          paused = false
+          setPauseLabel()
+          log('[Monitor] starting price monitor (interval: 30s)')
+          render()
+        })
+
+        // ── Guided tour ─────────────────────────────────────────
+        const HINTS = [
+          'Running the tour — sit back. I\'ll search a stock, set a breakout condition, and let the monitor fire it.',
+          'Step 1 · Type at least 2 characters and the server hits Yahoo\'s symbol search, keeping only NSE and BSE listings. Picking a result fetches a live quote into Current Price.',
+          'Step 2 · Choose a condition and a target. "Crosses Above" is edge-triggered: it needs a tick below the target first, so it won\'t fire on a price that is already above.',
+          'Step 3 · The alert is now in Active Alerts. Every tick the server fetches one quote per symbol and streams the price back over SSE — that\'s the number updating live on the right of the row.',
+          'Step 4 · Condition met. The server formats the message, sends it over WhatsApp, marks the alert triggered, and drops it into History so it fires exactly once.',
+        ]
+
+        function spot(id, ms) {
+          const node = $(id)
+          if (!node) return
+          document.querySelectorAll('.spot').forEach((n) => n.classList.remove('spot'))
+          node.classList.add('spot')
+          tourTimers.push(setTimeout(() => node.classList.remove('spot'), ms || 3000))
+        }
+
+        function setStep(n) {
+          document.querySelectorAll('.step-chip').forEach((c) => {
+            c.classList.toggle('on', +c.dataset.step === n)
+          })
+          el.hint.innerHTML = HINTS[n]
+        }
+
+        function runTour() {
+          $('c-reset').click()
+          const stock = UNIVERSE[0] // RELIANCE
+          const after = (ms, fn) => tourTimers.push(setTimeout(fn, ms))
+
+          setStep(0)
+          document.querySelector('#demo .demo-shell').scrollIntoView({ block: 'center' })
+
+          // Step 1 — type and search
+          after(500, () => {
+            setStep(1)
+            spot('d-search-group', 4200)
+            const text = 'reliance'
+            let i = 0
+            const typer = setInterval(() => {
+              el.search.value = text.slice(0, ++i)
+              el.search.dispatchEvent(new Event('input'))
+              if (i >= text.length) clearInterval(typer)
+            }, 85)
+            tourTimers.push(typer)
+          })
+
+          // Step 1b — select the result
+          after(2100, () => pick(stock))
+
+          // Step 2 — fill the condition + target a little above spot
+          after(3000, () => {
+            setStep(2)
+            spot('d-cond-row', 3200)
+            el.condition.value = 'crosses_above'
+            const spotPrice = prices[stock.symbol + ':' + stock.exchange]
+            el.trigger.value = (Math.round(spotPrice * 1.009 * 20) / 20).toFixed(2)
+            el.message.value = 'Breakout — trim 20%'
+          })
+
+          // Step 2b — submit, then drift upward so crosses_above genuinely crosses
+          after(4600, () => {
+            el.form.dispatchEvent(new Event('submit'))
+            const created = alerts[alerts.length - 1]
+            tourAlertId = created.id
+            bias[key(created)] = 0.003
+          })
+
+          // Step 3 — watch it monitor; step 4 waits for the real trigger
+          after(5300, () => {
+            setStep(3)
+            spot('d-active-card', 6000)
+            onTourTrigger = () => {
+              setStep(4)
+              spot('d-phone', 5000)
+              $('d-phone').scrollIntoView({ block: 'center' })
+            }
+          })
+        }
+
+        $('c-tour').addEventListener('click', runTour)
+        document.querySelectorAll('.step-chip').forEach((chip) => {
+          chip.addEventListener('click', () => {
+            const n = +chip.dataset.step
+            if (n === 0) return runTour()
+            setStep(n)
+          })
+        })
+
+        // ── Boot ────────────────────────────────────────────────
+        resetPrices()
+        seed()
+        setPauseLabel()
+        log('🚀 StockPing running at http://localhost:3000')
+        log('[Monitor] starting price monitor (interval: 30s)')
+        render()
+        setInterval(tick, 2000)
+      })()
+    </script>
+  </body>
+</html>
